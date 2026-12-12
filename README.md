@@ -47,9 +47,7 @@ Hierarchinis taikomosios srities duomenų sąryšis (vienas su daug):
 
 ![Diegimo diagrama](./docs/diegimo-diagrama.png)
 
-<!-- TODO: Įrašykite viešas debesijos nuorodas, jei dėstytojui reikia tiesioginės nuorodos iš README -->
-- **Veikianti sistema (Frontend):** *(įrašyti Firebase Hosting URL)*
-- **API serveris (Backend / Swagger):** *(įrašyti Cloud Run URL + `/docs`)*
+- **Veikianti sistema (Frontend):** [https://vid-catalogue.web.app/](https://vid-catalogue.web.app/)
 
 ---
 
@@ -71,8 +69,21 @@ Hierarchinis taikomosios srities duomenų sąryšis (vienas su daug):
 
 ### 3.2. Realizuotos naudotojo sąsajos ekranvaizdžiai
 
-<!-- TODO: Įkelti realizuotos sistemos ekranvaizdžius (pvz. į docs/screenshots/ ir įterpti čia: pagrindinis puslapis, katalogo darbo langas, mobilus vaizdas su hamburger meniu, admin skydelis, modalinis langas) -->
-*(Pridėti galutinės aplikacijos ekranvaizdžius)*
+**Pagrindinis puslapis ir viešų katalogų sąrašas:**
+
+![Pagrindinis puslapis](./screenshots/home-page-web.jpg)
+
+**Naudotojo katalogų valdymo ir vaizdo įrašų pridėjimo langas:**
+
+![Mano katalogai](./screenshots/my-catalogs-web.jpg)
+
+**Katalogo darbo aplinka (semantinė paieška, įterptas „YouTube“ grotuvas ir stenograma):**
+
+![Katalogo darbo aplinka – viršutinė dalis](./screenshots/catalog-view-1-web.jpg)
+
+**Katalogo vaizdo įrašų sąrašas ir anotacijų pridėjimo forma:**
+
+![Katalogo darbo aplinka – vaizdo įrašų sąrašas](./screenshots/catalog-view-2-web.jpg)
 
 ---
 
@@ -92,6 +103,7 @@ Hierarchinis taikomosios srities duomenų sąryšis (vienas su daug):
 - `bruno/` – Bruno API testavimo kolekcija.
 - `docs/` – diegimo diagrama ir OpenAPI dokumentacija (`docs/api.md`).
 - `wireframes/` – naudotojo sąsajos wireframe maketai.
+- `screenshots/` – realizuotos naudotojo sąsajos ekranvaizdžiai.
 - `deploy.sh`, `deploy.env.example`, `DEPLOYMENT.md` – diegimo į Neon, GCP Cloud Run ir Firebase Hosting skriptas bei instrukcija.
 
 ### Lokalus paleidimas
