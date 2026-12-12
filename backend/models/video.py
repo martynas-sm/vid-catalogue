@@ -9,6 +9,7 @@ from models.base import Base
 if TYPE_CHECKING:
     from models.annotation import Annotation
     from models.catalog import Catalog
+    from models.transcript_chunk import TranscriptChunk
 
 
 class Video(Base):
@@ -29,10 +30,16 @@ class Video(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
-    # Hierarchy: Catalog (1) -> Video (N) -> Annotation (N)
+    # Hierarchy: Catalog (1) -> Video (N) -> Annotation (N) / TranscriptChunk (N)
     catalog: Mapped["Catalog"] = relationship("Catalog", back_populates="videos")
     annotations: Mapped[list["Annotation"]] = relationship(
         "Annotation", back_populates="video", cascade="all, delete-orphan"
+    )
+    transcript_chunks: Mapped[list["TranscriptChunk"]] = relationship(
+        "TranscriptChunk",
+        back_populates="video",
+        cascade="all, delete-orphan",
+        order_by="TranscriptChunk.chunk_index",
     )
 
     def __repr__(self) -> str:

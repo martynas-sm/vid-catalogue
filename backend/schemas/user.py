@@ -36,6 +36,7 @@ class UserUpdate(BaseModel):
 
 class UserResponse(UserBase):
     id: int = Field(..., examples=[1])
+    is_totp_enabled: bool = Field(default=False, examples=[False])
     created_at: datetime
     updated_at: datetime
     links: dict[str, str] = Field(

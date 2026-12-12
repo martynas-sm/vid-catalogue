@@ -49,6 +49,11 @@ class AnnotationResponse(AnnotationBase):
         description="Author user ID (ownership)",
         examples=[1],
     )
+    author_username: str | None = Field(
+        default=None,
+        description="Author username",
+        examples=["adomas"],
+    )
     created_at: datetime
     updated_at: datetime
     links: dict[str, str] = Field(

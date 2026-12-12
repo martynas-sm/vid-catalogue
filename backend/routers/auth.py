@@ -84,9 +84,32 @@ def register(
         username=new_user.username,
         email=new_user.email,
         role=new_user.role,
+        is_totp_enabled=new_user.is_totp_enabled,
         created_at=new_user.created_at,
         updated_at=new_user.updated_at,
         links={"self": f"/users/{new_user.id}"},
+    )
+
+
+@router.get(
+    "/me",
+    response_model=UserResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get authenticated user's profile",
+    responses={
+        401: {"description": "Could not validate credentials"},
+    },
+)
+def get_me(current_user: User = Depends(get_current_user)):
+    return UserResponse(
+        id=current_user.id,
+        username=current_user.username,
+        email=current_user.email,
+        role=current_user.role,
+        is_totp_enabled=current_user.is_totp_enabled,
+        created_at=current_user.created_at,
+        updated_at=current_user.updated_at,
+        links={"self": f"/users/{current_user.id}"},
     )
 
 

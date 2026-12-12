@@ -1,7 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from auth.dependencies import get_current_user, get_owned_catalog, require_role
+from auth.dependencies import (
+    get_optional_current_user,
+    get_owned_catalog,
+    require_role,
+    require_visible_catalog,
+)
 from database import get_db
 from models import Annotation, Catalog, User, Video
 from schemas.catalog import (
@@ -24,40 +30,99 @@ def make_catalog_links(catalog_id: int) -> dict[str, str]:
     }
 
 
+def _serialize_catalogs(db: Session, catalogs: list[Catalog]) -> list[dict]:
+    if not catalogs:
+        return []
+
+    catalog_ids = [c.id for c in catalogs]
+    owner_ids = {c.user_id for c in catalogs if c.user_id is not None}
+
+    owner_map: dict[int, str] = {}
+    if owner_ids:
+        owner_map = dict(
+            db.query(User.id, User.username).filter(User.id.in_(owner_ids)).all()
+        )
+
+    video_count_map = dict(
+        db.query(Video.catalog_id, func.count(Video.id))
+        .filter(Video.catalog_id.in_(catalog_ids))
+        .group_by(Video.catalog_id)
+        .all()
+    )
+
+    annotation_count_map = dict(
+        db.query(Video.catalog_id, func.count(Annotation.id))
+        .join(Annotation, Annotation.video_id == Video.id)
+        .filter(Video.catalog_id.in_(catalog_ids))
+        .group_by(Video.catalog_id)
+        .all()
+    )
+
+    return [
+        {
+            **c.to_dict(),
+            "owner_username": owner_map.get(c.user_id) if c.user_id is not None else None,
+            "video_count": int(video_count_map.get(c.id, 0)),
+            "annotation_count": int(annotation_count_map.get(c.id, 0)),
+            "links": make_catalog_links(c.id),
+        }
+        for c in catalogs
+    ]
+
+
 @router.get(
     "/catalogs",
     response_model=CatalogListResponse,
-    summary="List catalogs with pagination and filtering",
+    summary="List catalogs with pagination, visibility, and filtering",
 )
 def get_catalogs(
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
     name: str | None = None,
-    current_user: User = Depends(get_current_user),
+    mine: bool = False,
+    current_user: User | None = Depends(get_optional_current_user),
     db: Session = Depends(get_db),
 ):
+    if mine and current_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     query = db.query(Catalog)
+
+    if mine:
+        query = query.filter(Catalog.user_id == current_user.id)
+    elif current_user is None:
+        query = query.filter(Catalog.is_public.is_(True))
+    elif current_user.role != "admin":
+        query = query.filter(
+            (Catalog.is_public.is_(True)) | (Catalog.user_id == current_user.id)
+        )
+
     if name:
-        query = query.filter(Catalog.name.contains(name))
+        query = query.filter(Catalog.name.ilike(f"%{name}%"))
+
     total = query.count()
-    catalogs = query.offset(offset).limit(limit).all()
+    catalogs = query.order_by(Catalog.id.asc()).offset(offset).limit(limit).all()
+
+    extra_params: dict[str, str | None] = {}
+    if name:
+        extra_params["name"] = name
+    if mine:
+        extra_params["mine"] = "true"
 
     links = make_pagination_links(
         base_path="/catalogs",
         limit=limit,
         offset=offset,
         total=total,
-        extra_params={"name": name} if name else None,
+        extra_params=extra_params or None,
     )
 
     return {
-        "catalogs": [
-            {
-                **c.to_dict(),
-                "links": make_catalog_links(c.id),
-            }
-            for c in catalogs
-        ],
+        "catalogs": _serialize_catalogs(db, catalogs),
         "pagination": {"limit": limit, "offset": offset, "total": total},
         "links": links,
     }
@@ -97,30 +162,24 @@ def create_catalog(
     location = f"/catalogs/{catalog.id}"
     response.headers["Location"] = location
 
-    return {
-        **catalog.to_dict(),
-        "links": make_catalog_links(catalog.id),
-    }
+    return _serialize_catalogs(db, [catalog])[0]
 
 
 @router.get(
     "/catalogs/{catalog_id}",
     response_model=CatalogResponse,
     summary="Get a catalog by ID",
-    responses={404: {"description": "Catalog not found"}},
+    responses={
+        401: {"description": "Authentication required for private catalog"},
+        403: {"description": "Forbidden: You do not have access to this private catalog"},
+        404: {"description": "Catalog not found"},
+    },
 )
-def get_catalog(catalog_id: int, db: Session = Depends(get_db)):
-    catalog = db.get(Catalog, catalog_id)
-    if catalog is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Catalog with id {catalog_id} not found",
-        )
-
-    return {
-        **catalog.to_dict(),
-        "links": make_catalog_links(catalog.id),
-    }
+def get_catalog(
+    catalog: Catalog = Depends(require_visible_catalog),
+    db: Session = Depends(get_db),
+):
+    return _serialize_catalogs(db, [catalog])[0]
 
 
 @router.put(
@@ -144,10 +203,7 @@ def update_catalog(
     db.commit()
     db.refresh(catalog)
 
-    return {
-        **catalog.to_dict(),
-        "links": make_catalog_links(catalog.id),
-    }
+    return _serialize_catalogs(db, [catalog])[0]
 
 
 @router.delete(
@@ -172,16 +228,17 @@ def delete_catalog(
     "/catalogs/{catalog_id}/dashboard",
     response_model=CatalogDashboardResponse,
     summary="Get composite catalog dashboard",
-    responses={404: {"description": "Catalog not found"}},
+    responses={
+        401: {"description": "Authentication required for private catalog"},
+        403: {"description": "Forbidden: You do not have access to this private catalog"},
+        404: {"description": "Catalog not found"},
+    },
 )
-def get_catalog_dashboard(catalog_id: int, db: Session = Depends(get_db)):
-    catalog = db.get(Catalog, catalog_id)
-    if catalog is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Catalog with id {catalog_id} not found",
-        )
-
+def get_catalog_dashboard(
+    catalog: Catalog = Depends(require_visible_catalog),
+    db: Session = Depends(get_db),
+):
+    catalog_id = catalog.id
     videos = (
         db.query(Video)
         .filter(Video.catalog_id == catalog_id)
@@ -189,30 +246,32 @@ def get_catalog_dashboard(catalog_id: int, db: Session = Depends(get_db)):
         .all()
     )
     video_ids = [v.id for v in videos]
-    total_annotations = (
-        db.query(Annotation).filter(Annotation.video_id.in_(video_ids)).count()
-        if video_ids
-        else 0
-    )
+
+    annotation_counts: dict[int, int] = {}
+    if video_ids:
+        annotation_counts = {
+            vid: int(cnt)
+            for vid, cnt in db.query(Annotation.video_id, func.count(Annotation.id))
+            .filter(Annotation.video_id.in_(video_ids))
+            .group_by(Annotation.video_id)
+            .all()
+        }
+
+    total_annotations = sum(annotation_counts.values())
 
     recent_videos = [
         {
             "id": v.id,
             "title": v.title,
             "duration": v.duration,
-            "annotation_count": db.query(Annotation)
-            .filter(Annotation.video_id == v.id)
-            .count(),
+            "annotation_count": annotation_counts.get(v.id, 0),
             "links": {"self": f"/catalogs/{catalog_id}/videos/{v.id}"},
         }
         for v in videos[:5]
     ]
 
     return {
-        "catalog": {
-            **catalog.to_dict(),
-            "links": make_catalog_links(catalog.id),
-        },
+        "catalog": _serialize_catalogs(db, [catalog])[0],
         "stats": {
             "total_videos": len(videos),
             "total_annotations": total_annotations,

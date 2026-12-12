@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
+from auth.dependencies import get_owned_catalog, require_visible_catalog
 from database import get_db
 from models import Catalog, Video
 from schemas.common import make_pagination_links
@@ -12,16 +13,6 @@ from schemas.video import (
 )
 
 router = APIRouter()
-
-
-def catalog_guard(catalog_id: int, db: Session):
-    catalog = db.get(Catalog, catalog_id)
-    if catalog is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Catalog with id {catalog_id} not found",
-        )
-    return catalog
 
 
 def make_video_links(catalog_id: int, video_id: int) -> dict[str, str]:
@@ -36,22 +27,25 @@ def make_video_links(catalog_id: int, video_id: int) -> dict[str, str]:
     "/catalogs/{catalog_id}/videos",
     response_model=VideoListResponse,
     summary="List videos in a catalog with pagination and filtering",
-    responses={404: {"description": "Catalog not found"}},
+    responses={
+        401: {"description": "Authentication required for private catalog"},
+        403: {"description": "Forbidden: You do not have access to this private catalog"},
+        404: {"description": "Catalog not found"},
+    },
 )
 def get_videos(
     catalog_id: int,
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
     title: str | None = None,
+    catalog: Catalog = Depends(require_visible_catalog),
     db: Session = Depends(get_db),
 ):
-    catalog_guard(catalog_id, db)
-
-    query = db.query(Video).filter(Video.catalog_id == catalog_id)
+    query = db.query(Video).filter(Video.catalog_id == catalog.id)
     if title:
-        query = query.filter(Video.title.contains(title))
+        query = query.filter(Video.title.ilike(f"%{title}%"))
     total = query.count()
-    videos = query.offset(offset).limit(limit).all()
+    videos = query.order_by(Video.id.asc()).offset(offset).limit(limit).all()
 
     pagination_links = make_pagination_links(
         base_path=f"/catalogs/{catalog_id}/videos",
@@ -92,6 +86,8 @@ def get_videos(
                 }
             },
         },
+        401: {"description": "Could not validate credentials"},
+        403: {"description": "Forbidden: You do not own this catalog"},
         404: {"description": "Catalog not found"},
     },
 )
@@ -99,12 +95,11 @@ def create_video(
     catalog_id: int,
     payload: VideoCreate,
     response: Response,
+    catalog: Catalog = Depends(get_owned_catalog),
     db: Session = Depends(get_db),
 ):
-    catalog_guard(catalog_id, db)
-
     video = Video(
-        catalog_id=catalog_id,
+        catalog_id=catalog.id,
         **payload.model_dump(),
     )
     db.add(video)
@@ -124,13 +119,20 @@ def create_video(
     "/catalogs/{catalog_id}/videos/{video_id}",
     response_model=VideoResponse,
     summary="Get a video by ID within a catalog",
-    responses={404: {"description": "Catalog or video not found"}},
+    responses={
+        401: {"description": "Authentication required for private catalog"},
+        403: {"description": "Forbidden: You do not have access to this private catalog"},
+        404: {"description": "Catalog or video not found"},
+    },
 )
-def get_video(catalog_id: int, video_id: int, db: Session = Depends(get_db)):
-    catalog_guard(catalog_id, db)
-
+def get_video(
+    catalog_id: int,
+    video_id: int,
+    catalog: Catalog = Depends(require_visible_catalog),
+    db: Session = Depends(get_db),
+):
     video = db.get(Video, video_id)
-    if video is None or video.catalog_id != catalog_id:
+    if video is None or video.catalog_id != catalog.id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Video with id {video_id} not found in catalog {catalog_id}",
@@ -146,18 +148,21 @@ def get_video(catalog_id: int, video_id: int, db: Session = Depends(get_db)):
     "/catalogs/{catalog_id}/videos/{video_id}",
     response_model=VideoResponse,
     summary="Replace a video by ID within a catalog",
-    responses={404: {"description": "Catalog or video not found"}},
+    responses={
+        401: {"description": "Could not validate credentials"},
+        403: {"description": "Forbidden: You do not own this catalog"},
+        404: {"description": "Catalog or video not found"},
+    },
 )
 def update_video(
     catalog_id: int,
     video_id: int,
     payload: VideoUpdate,
+    catalog: Catalog = Depends(get_owned_catalog),
     db: Session = Depends(get_db),
 ):
-    catalog_guard(catalog_id, db)
-
     video = db.get(Video, video_id)
-    if video is None or video.catalog_id != catalog_id:
+    if video is None or video.catalog_id != catalog.id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Video with id {video_id} not found in catalog {catalog_id}",
@@ -181,13 +186,20 @@ def update_video(
     "/catalogs/{catalog_id}/videos/{video_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete a video by ID within a catalog",
-    responses={404: {"description": "Catalog or video not found"}},
+    responses={
+        401: {"description": "Could not validate credentials"},
+        403: {"description": "Forbidden: You do not own this catalog"},
+        404: {"description": "Catalog or video not found"},
+    },
 )
-def delete_video(catalog_id: int, video_id: int, db: Session = Depends(get_db)):
-    catalog_guard(catalog_id, db)
-
+def delete_video(
+    catalog_id: int,
+    video_id: int,
+    catalog: Catalog = Depends(get_owned_catalog),
+    db: Session = Depends(get_db),
+):
     video = db.get(Video, video_id)
-    if video is None or video.catalog_id != catalog_id:
+    if video is None or video.catalog_id != catalog.id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Video with id {video_id} not found in catalog {catalog_id}",

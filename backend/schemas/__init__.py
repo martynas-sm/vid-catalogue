@@ -1,3 +1,9 @@
+from schemas.admin import (
+    AdminAnnotationItem,
+    AdminAnnotationListResponse,
+    AdminVideoItem,
+    AdminVideoListResponse,
+)
 from schemas.annotation import (
     AnnotationCreate,
     AnnotationListResponse,
@@ -23,6 +29,13 @@ from schemas.catalog import (
     CatalogUpdate,
 )
 from schemas.common import PaginationMeta
+from schemas.search import CatalogSearchHit, CatalogSearchResponse
+from schemas.transcript import (
+    TranscriptChunkInput,
+    TranscriptChunkResponse,
+    TranscriptResponse,
+    TranscriptUpdateRequest,
+)
 from schemas.user import (
     UserListResponse,
     UserResponse,
@@ -37,6 +50,10 @@ from schemas.video import (
 
 __all__ = [
     "PaginationMeta",
+    "AdminAnnotationItem",
+    "AdminAnnotationListResponse",
+    "AdminVideoItem",
+    "AdminVideoListResponse",
     "AnnotationCreate",
     "AnnotationUpdate",
     "AnnotationResponse",
@@ -52,6 +69,12 @@ __all__ = [
     "CatalogDashboardResponse",
     "CatalogDashboardStats",
     "CatalogDashboardVideoItem",
+    "CatalogSearchHit",
+    "CatalogSearchResponse",
+    "TranscriptChunkInput",
+    "TranscriptChunkResponse",
+    "TranscriptUpdateRequest",
+    "TranscriptResponse",
     "UserUpdate",
     "UserResponse",
     "UserListResponse",

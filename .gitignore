@@ -1,3 +1,22 @@
 .vscode
 .agents/
 task/
+design-temp/
+backend/tests/
+.pytest_cache/
+
+# Secrets & local deployment config
+deploy.env
+.env
+.env.*
+!.env.example
+!backend/.env.example
+!client/.env.example
+!deploy.env.example
+
+# Frontend & Firebase artifacts
+client/node_modules/
+client/dist/
+.firebase/
+firebase-debug.log
+

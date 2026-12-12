@@ -1,6 +1,7 @@
 from datetime import datetime
+from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from schemas.common import PaginationMeta
 
@@ -33,6 +34,15 @@ class VideoBase(BaseModel):
             "The determinant measures how much areas and volumes scale during a transformation."
         ],
     )
+
+    @field_validator("url")
+    @classmethod
+    def validate_http_url(cls, value: str) -> str:
+        cleaned = value.strip()
+        parsed = urlparse(cleaned)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("Video URL must use http:// or https:// with a valid host")
+        return cleaned
 
 
 class VideoCreate(VideoBase):

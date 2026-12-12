@@ -1,3 +1,21 @@
-from routers import annotations, auth, catalogs, users, videos
+from routers import (
+    admin,
+    annotations,
+    auth,
+    catalogs,
+    search,
+    transcripts,
+    users,
+    videos,
+)
 
-__all__ = ["annotations", "auth", "catalogs", "users", "videos"]
+__all__ = [
+    "admin",
+    "annotations",
+    "auth",
+    "catalogs",
+    "search",
+    "transcripts",
+    "users",
+    "videos",
+]

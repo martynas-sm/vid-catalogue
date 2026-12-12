@@ -10,12 +10,10 @@ from database import get_db
 from models import Annotation, Catalog, User, Video
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/token")
+oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="/auth/token", auto_error=False)
 
 
-def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: Session = Depends(get_db),
-) -> User:
+def _resolve_user_from_token(token: str, db: Session) -> User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -36,6 +34,22 @@ def get_current_user(
     return user
 
 
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    return _resolve_user_from_token(token, db)
+
+
+def get_optional_current_user(
+    token: str | None = Depends(oauth2_scheme_optional),
+    db: Session = Depends(get_db),
+) -> User | None:
+    if token is None:
+        return None
+    return _resolve_user_from_token(token, db)
+
+
 def require_role(*allowed_roles: str) -> Callable[[User], User]:
     def role_checker(current_user: User = Depends(get_current_user)) -> User:
         if current_user.role not in allowed_roles:
@@ -46,6 +60,39 @@ def require_role(*allowed_roles: str) -> Callable[[User], User]:
         return current_user
 
     return role_checker
+
+
+def can_view_catalog(catalog: Catalog, current_user: User | None) -> bool:
+    if catalog.is_public:
+        return True
+    if current_user is None:
+        return False
+    return current_user.role == "admin" or catalog.user_id == current_user.id
+
+
+def require_visible_catalog(
+    catalog_id: int,
+    current_user: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+) -> Catalog:
+    catalog = db.get(Catalog, catalog_id)
+    if catalog is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Catalog with id {catalog_id} not found",
+        )
+    if not can_view_catalog(catalog, current_user):
+        if current_user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Could not validate credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: You do not have access to this private catalog",
+        )
+    return catalog
 
 
 def get_owned_catalog(
@@ -60,7 +107,9 @@ def get_owned_catalog(
             detail=f"Catalog with id {catalog_id} not found",
         )
 
-    if current_user.role != "admin" and catalog.user_id != current_user.id:
+    if current_user.role != "admin" and (
+        current_user.role == "viewer" or catalog.user_id != current_user.id
+    ):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Forbidden: You do not own this catalog",

@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
-from auth.dependencies import get_current_user, get_owned_annotation
+from auth.dependencies import (
+    can_view_catalog,
+    get_current_user,
+    get_owned_annotation,
+    require_visible_catalog,
+)
 from database import get_db
 from models import Annotation, Catalog, User, Video
 from schemas.annotation import (
@@ -11,25 +16,19 @@ from schemas.annotation import (
     AnnotationUpdate,
 )
 from schemas.common import make_pagination_links
+from services.embeddings import embed_texts
 
 router = APIRouter()
 
 
-def catalog_and_video_guard(catalog_id: int, video_id: int, db: Session):
-    catalog = db.get(Catalog, catalog_id)
-    if catalog is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Catalog with id {catalog_id} not found",
-        )
-
+def _video_guard(catalog_id: int, video_id: int, db: Session) -> Video:
     video = db.get(Video, video_id)
     if video is None or video.catalog_id != catalog_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Video with id {video_id} not found in catalog {catalog_id}",
         )
-    return catalog, video
+    return video
 
 
 def make_annotation_links(
@@ -42,11 +41,33 @@ def make_annotation_links(
     }
 
 
+def _serialize_annotation(
+    annotation: Annotation,
+    catalog_id: int,
+    video_id: int,
+    author_username: str | None = None,
+) -> dict:
+    resolved_author = (
+        author_username
+        if author_username is not None
+        else (annotation.author.username if annotation.author is not None else None)
+    )
+    return {
+        **annotation.to_dict(),
+        "author_username": resolved_author,
+        "links": make_annotation_links(catalog_id, video_id, annotation.id),
+    }
+
+
 @router.get(
     "/catalogs/{catalog_id}/videos/{video_id}/annotations",
     response_model=AnnotationListResponse,
     summary="List annotations for a video with pagination and filtering",
-    responses={404: {"description": "Catalog or video not found"}},
+    responses={
+        401: {"description": "Authentication required for private catalog"},
+        403: {"description": "Forbidden: You do not have access to this private catalog"},
+        404: {"description": "Catalog or video not found"},
+    },
 )
 def get_annotations(
     catalog_id: int,
@@ -54,16 +75,21 @@ def get_annotations(
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
     text: str | None = None,
+    catalog: Catalog = Depends(require_visible_catalog),
     db: Session = Depends(get_db),
 ):
-    catalog_and_video_guard(catalog_id, video_id, db)
+    _video_guard(catalog.id, video_id, db)
 
-    query = db.query(Annotation).filter(Annotation.video_id == video_id)
+    query = (
+        db.query(Annotation)
+        .options(joinedload(Annotation.author))
+        .filter(Annotation.video_id == video_id)
+    )
     if text:
-        query = query.filter(Annotation.text.contains(text))
+        query = query.filter(Annotation.text.ilike(f"%{text}%"))
 
     total = query.count()
-    annotations = query.offset(offset).limit(limit).all()
+    annotations = query.order_by(Annotation.from_dur.asc(), Annotation.id.asc()).offset(offset).limit(limit).all()
 
     pagination_links = make_pagination_links(
         base_path=f"/catalogs/{catalog_id}/videos/{video_id}/annotations",
@@ -75,11 +101,7 @@ def get_annotations(
 
     return {
         "annotations": [
-            {
-                **a.to_dict(),
-                "links": make_annotation_links(catalog_id, video_id, a.id),
-            }
-            for a in annotations
+            _serialize_annotation(a, catalog_id, video_id) for a in annotations
         ],
         "pagination": {"limit": limit, "offset": offset, "total": total},
         "links": {
@@ -105,6 +127,8 @@ def get_annotations(
                 }
             },
         },
+        401: {"description": "Could not validate credentials"},
+        403: {"description": "Forbidden: You do not have access to this private catalog"},
         404: {"description": "Catalog or video not found"},
     },
 )
@@ -116,12 +140,25 @@ def create_annotation(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    catalog_and_video_guard(catalog_id, video_id, db)
+    catalog = db.get(Catalog, catalog_id)
+    if catalog is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Catalog with id {catalog_id} not found",
+        )
+    if not can_view_catalog(catalog, current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Forbidden: You do not have access to this private catalog",
+        )
+    _video_guard(catalog_id, video_id, db)
 
+    embedding = embed_texts([payload.text], task_type="RETRIEVAL_DOCUMENT")[0]
     annotation_data = payload.model_dump()
-    annotation_data["user_id"] = current_user.id
     annotation = Annotation(
         video_id=video_id,
+        user_id=current_user.id,
+        embedding=embedding,
         **annotation_data,
     )
     db.add(annotation)
@@ -131,37 +168,43 @@ def create_annotation(
     location = f"/catalogs/{catalog_id}/videos/{video_id}/annotations/{annotation.id}"
     response.headers["Location"] = location
 
-    return {
-        **annotation.to_dict(),
-        "links": make_annotation_links(catalog_id, video_id, annotation.id),
-    }
+    return _serialize_annotation(
+        annotation, catalog_id, video_id, author_username=current_user.username
+    )
 
 
 @router.get(
     "/catalogs/{catalog_id}/videos/{video_id}/annotations/{annotation_id}",
     response_model=AnnotationResponse,
     summary="Get an annotation by ID",
-    responses={404: {"description": "Annotation not found in scoped video"}},
+    responses={
+        401: {"description": "Authentication required for private catalog"},
+        403: {"description": "Forbidden: You do not have access to this private catalog"},
+        404: {"description": "Annotation not found in scoped video"},
+    },
 )
 def get_annotation(
     catalog_id: int,
     video_id: int,
     annotation_id: int,
+    catalog: Catalog = Depends(require_visible_catalog),
     db: Session = Depends(get_db),
 ):
-    catalog_and_video_guard(catalog_id, video_id, db)
+    _video_guard(catalog.id, video_id, db)
 
-    annotation = db.get(Annotation, annotation_id)
-    if annotation is None or annotation.video_id != video_id:
+    annotation = (
+        db.query(Annotation)
+        .options(joinedload(Annotation.author))
+        .filter(Annotation.id == annotation_id, Annotation.video_id == video_id)
+        .first()
+    )
+    if annotation is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Annotation with id {annotation_id} not found for video {video_id}",
         )
 
-    return {
-        **annotation.to_dict(),
-        "links": make_annotation_links(catalog_id, video_id, annotation.id),
-    }
+    return _serialize_annotation(annotation, catalog_id, video_id)
 
 
 @router.put(
@@ -183,14 +226,15 @@ def update_annotation(
     annotation.text = payload.text
     annotation.from_dur = payload.from_dur
     annotation.to_dur = payload.to_dur
+    annotation.embedding = embed_texts([payload.text], task_type="RETRIEVAL_DOCUMENT")[0]
 
     db.commit()
     db.refresh(annotation)
 
-    return {
-        **annotation.to_dict(),
-        "links": make_annotation_links(catalog_id, video_id, annotation.id),
-    }
+    author_username = annotation.author.username if annotation.author is not None else None
+    return _serialize_annotation(
+        annotation, catalog_id, video_id, author_username=author_username
+    )
 
 
 @router.delete(

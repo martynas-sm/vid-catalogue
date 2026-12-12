@@ -31,7 +31,7 @@ def get_users(
 ):
     query = db.query(User)
     if username:
-        query = query.filter(User.username.contains(username))
+        query = query.filter(User.username.ilike(f"%{username}%"))
     total = query.count()
     users = query.offset(offset).limit(limit).all()
 

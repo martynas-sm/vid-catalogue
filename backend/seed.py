@@ -1,9 +1,12 @@
-# use with: uv run python seed.py
+# use with: uv run python seed.py [--reembed | --if-empty]
+
+import argparse
 
 from auth.security import hash_password
-from database import SessionLocal, engine
-from models import Annotation, Catalog, User, Video
+from database import SessionLocal, engine, init_db
+from models import Annotation, Catalog, TranscriptChunk, User, Video
 from models.base import Base
+from services.embeddings import embed_texts, is_embedding_configured
 
 
 def seed_users(db):
@@ -382,15 +385,271 @@ def seed_annotations(db, videos, users):
     return annotations
 
 
-def main():
-    Base.metadata.drop_all(bind=engine)
-    Base.metadata.create_all(bind=engine)
+def seed_transcripts(db, videos):
+    vid_by_title = {v.title: v.id for v in videos}
+
+    transcript_map: dict[str, list[tuple[float, float, str]]] = {
+        "The determinant | Chapter 6, Essence of linear algebra": [
+            (
+                0.0,
+                159.0,
+                "Linear transformations stretch or squish space. Watching how a unit square changes gives us a single number called the determinant that captures the factor by which areas scale.",
+            ),
+            (
+                159.0,
+                222.0,
+                "If a 2x2 matrix transforms the unit square into a parallelogram of area six, the determinant of that matrix is six. When space collapses onto a line or single point, the determinant equals zero.",
+            ),
+            (
+                222.0,
+                333.0,
+                "Determinants can also be negative when a linear transformation flips the orientation of space, inverting the relative order of the i-hat and j-hat basis vectors.",
+            ),
+            (
+                333.0,
+                451.0,
+                "In three dimensions, the determinant measures how much the volume of the unit cube scales, and a negative value indicates a flip according to the right-hand rule.",
+            ),
+        ],
+        "Cross products | Chapter 10, Essence of linear algebra": [
+            (
+                0.0,
+                140.0,
+                "In two dimensions, the cross product of two vectors v and w equals the signed area of the parallelogram they span, positive when v is to the right of w.",
+            ),
+            (
+                140.0,
+                298.0,
+                "Computing that parallelogram area is identical to taking the determinant of the 2x2 matrix whose columns are the coordinates of v and w.",
+            ),
+            (
+                298.0,
+                405.0,
+                "The true 3D cross product takes two vectors and produces a new vector perpendicular to both, whose length equals the parallelogram area and whose direction follows the right-hand rule.",
+            ),
+            (
+                405.0,
+                540.0,
+                "Using duality and a 3x3 determinant with basis vectors i, j, and k in the first column provides a clean algebraic formula for computing any 3D cross product.",
+            ),
+        ],
+        "Eigenvectors and eigenvalues | Chapter 14, Essence of linear algebra": [
+            (
+                0.0,
+                80.0,
+                "Most vectors are knocked off their own span when a linear transformation is applied, rotating away from the line passing through the origin and their tip.",
+            ),
+            (
+                80.0,
+                179.0,
+                "Special vectors that stay on their original span—only getting stretched or squished by the matrix—are called eigenvectors of that transformation.",
+            ),
+            (
+                179.0,
+                315.0,
+                "The factor by which an eigenvector is scaled during the transformation is its corresponding eigenvalue, which can stretch, shrink, or reverse the vector's direction.",
+            ),
+            (
+                315.0,
+                456.0,
+                "To find eigenvalues and eigenvectors algebraically, we solve det(A - lambda*I) = 0 using the characteristic polynomial so the matrix squishes space onto a lower dimension.",
+            ),
+        ],
+        "Web Development In 2022 - A Practical Guide": [
+            (
+                234.0,
+                1103.0,
+                "Modern web development starts with semantic HTML, responsive CSS layout techniques like Flexbox and Grid, and developer tooling in the browser.",
+            ),
+            (
+                1103.0,
+                1885.0,
+                "JavaScript powers interactive client-side applications with asynchronous promises, fetch requests, modules, and TypeScript static type checking.",
+            ),
+            (
+                1885.0,
+                3111.0,
+                "Component-based frontend frameworks such as React, Vue, and Angular manage reactive state, routing, and modular UI rendering in single-page applications.",
+            ),
+            (
+                3400.0,
+                4230.0,
+                "On the server side, backend frameworks expose REST APIs backed by relational databases like PostgreSQL, handling authentication, validation, and cloud deployment.",
+            ),
+        ],
+        "Full HTTP Networking Course – Fetch and REST APIs in JavaScript": [
+            (
+                212.0,
+                1651.0,
+                "HTTP is the request-response application protocol of the web, allowing clients and servers to exchange structured headers, status codes, and JSON payloads.",
+            ),
+            (
+                1651.0,
+                2891.0,
+                "Before sending an HTTP request, DNS translates human-readable domain names into IP addresses so packets can reach the target web server.",
+            ),
+            (
+                2891.0,
+                4581.0,
+                "Every URL encodes the scheme, host, port, path, and query parameters that tell the backend router which resource or search filter is being requested.",
+            ),
+            (
+                9669.0,
+                11800.0,
+                "RESTful APIs map standard HTTP methods—GET, POST, PUT, and DELETE—to resource operations while returning appropriate status codes like 200, 201, 204, 401, 403, and 404.",
+            ),
+        ],
+        "Spring Boot & Spring Data JPA – Complete Course": [
+            (
+                64.0,
+                4273.0,
+                "Spring Boot streamlines Java backend development with auto-configuration, embedded servlet containers, and application context bean management.",
+            ),
+            (
+                4273.0,
+                7031.0,
+                "Dependency Injection and Inversion of Control decouple service components from concrete implementations, making applications modular and easier to test.",
+            ),
+            (
+                7031.0,
+                12008.0,
+                "REST controllers bind HTTP routes, path variables, query parameters, and JSON request bodies to service layer methods with validation.",
+            ),
+            (
+                12008.0,
+                17298.0,
+                "Spring Data JPA maps entity classes and foreign-key relationships to SQL tables and generates repository queries automatically.",
+            ),
+        ],
+        "Every React Concept Explained in 12 Minutes": [
+            (
+                11.0,
+                109.0,
+                "React applications are composed of reusable function components that return declarative JSX markup describing what the user interface should look like.",
+            ),
+            (
+                109.0,
+                305.0,
+                "Data flows downward from parent to child components through immutable props and nested children elements.",
+            ),
+            (
+                305.0,
+                391.0,
+                "Component state created with useState triggers reactive re-rendering whenever user interactions update application data.",
+            ),
+            (
+                391.0,
+                502.0,
+                "Hooks like useEffect synchronize components with external systems such as REST API fetches, timers, and browser event listeners.",
+            ),
+        ],
+    }
+
+    chunks: list[TranscriptChunk] = []
+    for title, entries in transcript_map.items():
+        video_id = vid_by_title[title]
+        for idx, (start_time, end_time, text) in enumerate(entries):
+            chunks.append(
+                TranscriptChunk(
+                    video_id=video_id,
+                    chunk_index=idx,
+                    start_time=start_time,
+                    end_time=end_time,
+                    text=text,
+                )
+            )
+    db.add_all(chunks)
+    db.flush()
+    return chunks
+
+
+def _embed_all_records(db) -> tuple[int, int]:
+    if not is_embedding_configured():
+        return 0, 0
+
+    chunks = db.query(TranscriptChunk).order_by(TranscriptChunk.id.asc()).all()
+    if chunks:
+        chunk_vectors = embed_texts(
+            [c.text for c in chunks], task_type="RETRIEVAL_DOCUMENT"
+        )
+        for chunk, vec in zip(chunks, chunk_vectors):
+            if vec is not None:
+                chunk.embedding = vec
+
+    annotations = db.query(Annotation).order_by(Annotation.id.asc()).all()
+    if annotations:
+        ann_vectors = embed_texts(
+            [a.text for a in annotations], task_type="RETRIEVAL_DOCUMENT"
+        )
+        for ann, vec in zip(annotations, ann_vectors):
+            if vec is not None:
+                ann.embedding = vec
+
+    db.commit()
+    embedded_chunks = sum(1 for c in chunks if c.embedding is not None)
+    embedded_anns = sum(1 for a in annotations if a.embedding is not None)
+    return embedded_chunks, embedded_anns
+
+
+def seed_all(if_empty: bool = False) -> None:
+    if not if_empty:
+        Base.metadata.drop_all(bind=engine)
+    init_db()
+
     with SessionLocal() as db:
+        if if_empty and db.query(User).first() is not None:
+            print("Database already populated; skipping seed (--if-empty).")
+            return
+
         users = seed_users(db)
         catalogs = seed_catalogs(db, users)
         videos = seed_videos(db, catalogs)
-        seed_annotations(db, videos, users)
+        annotations = seed_annotations(db, videos, users)
+        chunks = seed_transcripts(db, videos)
         db.commit()
+
+        emb_chunks, emb_anns = _embed_all_records(db)
+        print(
+            f"Seeded {len(users)} users, {len(catalogs)} catalogs, "
+            f"{len(videos)} videos, {len(annotations)} annotations ({emb_anns} embedded), "
+            f"{len(chunks)} transcript chunks ({emb_chunks} embedded)."
+        )
+
+
+def reembed_existing() -> None:
+    init_db()
+    with SessionLocal() as db:
+        if not is_embedding_configured():
+            print(
+                "Embedding provider is not configured "
+                "(set VERTEX_PROJECT_ID or GEMINI_API_KEY); skipping re-embed."
+            )
+            return
+        emb_chunks, emb_anns = _embed_all_records(db)
+        print(
+            f"Re-embedded {emb_chunks} transcript chunks and {emb_anns} annotations."
+        )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Seed ClipNote database.")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--reembed",
+        action="store_true",
+        help="Recompute embeddings for existing transcript chunks and annotations without resetting data.",
+    )
+    group.add_argument(
+        "--if-empty",
+        action="store_true",
+        help="Seed initial data only if the users table is empty.",
+    )
+    args = parser.parse_args()
+
+    if args.reembed:
+        reembed_existing()
+    else:
+        seed_all(if_empty=args.if_empty)
 
 
 if __name__ == "__main__":

@@ -4,5 +4,10 @@ from sqlalchemy.orm import DeclarativeBase
 
 class Base(DeclarativeBase):
     def to_dict(self) -> dict:
-        """Safely serialize model column values to a dictionary without relationship recursion."""
-        return {c.key: getattr(self, c.key) for c in inspect(self).mapper.column_attrs}
+        """Safely serialize loaded column values without triggering deferred lazy-loads."""
+        state = inspect(self)
+        return {
+            c.key: getattr(self, c.key)
+            for c in state.mapper.column_attrs
+            if not (c.deferred and c.key in state.unloaded)
+        }

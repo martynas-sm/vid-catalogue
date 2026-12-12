@@ -5,6 +5,7 @@ from sqlalchemy import DateTime, Float, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from models.base import Base
+from models.embedding_type import EmbeddingVector
 
 if TYPE_CHECKING:
     from models.user import User
@@ -24,6 +25,9 @@ class Annotation(Base):
     text: Mapped[str] = mapped_column(String, nullable=False)
     from_dur: Mapped[float] = mapped_column(Float, nullable=False)
     to_dur: Mapped[float] = mapped_column(Float, nullable=False)
+    embedding: Mapped[list[float] | None] = mapped_column(
+        EmbeddingVector(768), nullable=True, default=None, deferred=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

@@ -44,6 +44,9 @@ class CatalogUpdate(CatalogBase):
 class CatalogResponse(CatalogBase):
     id: int = Field(..., examples=[1])
     user_id: int | None = Field(default=None, examples=[1])
+    owner_username: str | None = Field(default=None, examples=["adomas"])
+    video_count: int = Field(default=0, examples=[3])
+    annotation_count: int = Field(default=0, examples=[12])
     created_at: datetime
     updated_at: datetime
     links: dict[str, str] = Field(
