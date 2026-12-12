@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 180" width="720" height="180" role="img" aria-label="ClipNote workflow: organize YouTube videos, annotate timestamped transcripts, and run semantic search">
+  <rect width="720" height="180" fill="#EEF3F0" />
+
+  <!-- Panel 1: Video Catalog -->
+  <rect x="16" y="20" width="204" height="140" rx="3" fill="#FFFFFF" stroke="#CDD5D1" stroke-width="1.5" />
+  <rect x="16" y="20" width="204" height="28" rx="2" fill="#304D6D" />
+  <text x="28" y="38" fill="#FFFFFF" font-family="sans-serif" font-size="12" font-weight="700">1. Video Catalog</text>
+  <rect x="28" y="60" width="180" height="58" rx="2" fill="#161D1B" />
+  <polygon points="108,77 108,101 130,89" fill="#E76D83" />
+  <rect x="28" y="128" width="112" height="8" rx="2" fill="#545E75" />
+  <rect x="28" y="142" width="74" height="6" rx="2" fill="#CDD5D1" />
+
+  <!-- Arrow 1 -->
+  <line x1="226" y1="90" x2="250" y2="90" stroke="#545E75" stroke-width="2" />
+  <polygon points="248,84 258,90 248,96" fill="#545E75" />
+
+  <!-- Panel 2: Transcript & Annotations -->
+  <rect x="260" y="20" width="204" height="140" rx="3" fill="#FFFFFF" stroke="#CDD5D1" stroke-width="1.5" />
+  <rect x="260" y="20" width="204" height="28" rx="2" fill="#545E75" />
+  <text x="272" y="38" fill="#FFFFFF" font-family="sans-serif" font-size="12" font-weight="700">2. Transcript &amp; Notes</text>
+  <rect x="272" y="60" width="44" height="16" rx="2" fill="#FFECF2" stroke="#C98CA7" stroke-width="1" />
+  <text x="278" y="72" fill="#340C22" font-family="monospace" font-size="10" font-weight="600">02:39</text>
+  <rect x="324" y="64" width="126" height="8" rx="2" fill="#CDD5D1" />
+  <rect x="272" y="88" width="44" height="16" rx="2" fill="#FFECF2" stroke="#C98CA7" stroke-width="1" />
+  <text x="278" y="100" fill="#340C22" font-family="monospace" font-size="10" font-weight="600">05:12</text>
+  <rect x="324" y="92" width="114" height="8" rx="2" fill="#304D6D" />
+  <rect x="272" y="116" width="44" height="16" rx="2" fill="#FFECF2" stroke="#C98CA7" stroke-width="1" />
+  <text x="278" y="128" fill="#340C22" font-family="monospace" font-size="10" font-weight="600">08:45</text>
+  <rect x="324" y="120" width="122" height="8" rx="2" fill="#CDD5D1" />
+
+  <!-- Arrow 2 -->
+  <line x1="470" y1="90" x2="494" y2="90" stroke="#545E75" stroke-width="2" />
+  <polygon points="492,84 502,90 492,96" fill="#545E75" />
+
+  <!-- Panel 3: Semantic Search -->
+  <rect x="504" y="20" width="200" height="140" rx="3" fill="#FFFFFF" stroke="#CDD5D1" stroke-width="1.5" />
+  <rect x="504" y="20" width="200" height="28" rx="2" fill="#304D6D" />
+  <text x="516" y="38" fill="#FFFFFF" font-family="sans-serif" font-size="12" font-weight="700">3. Semantic Search</text>
+  <rect x="516" y="58" width="176" height="22" rx="2" fill="#F6F8F7" stroke="#304D6D" stroke-width="1" />
+  <text x="524" y="73" fill="#43474D" font-family="sans-serif" font-size="10">area scaling determinant</text>
+  <rect x="516" y="90" width="176" height="26" rx="2" fill="#FFECF2" stroke="#C98CA7" stroke-width="1" />
+  <text x="524" y="107" fill="#340C22" font-family="monospace" font-size="10" font-weight="600">02:39 · match 0.91</text>
+  <rect x="516" y="124" width="176" height="24" rx="2" fill="#EEF3F0" stroke="#CDD5D1" stroke-width="1" />
+  <text x="524" y="140" fill="#43474D" font-family="monospace" font-size="10" font-weight="600">05:12 · match 0.84</text>
+</svg>
