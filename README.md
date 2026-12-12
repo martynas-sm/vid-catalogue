@@ -127,5 +127,7 @@ Diegimo į debesiją instrukcija pateikta faile [`DEPLOYMENT.md`](./DEPLOYMENT.m
 
 ## 6. Išvados
 
-<!-- TODO: Parašyti savo sunumeruotas išvadas (kas padaryta ir kas iš to / kokios pamokos išmoktos) -->
-1. *(Įrašyti savo išvadas)*
+1. Suprojektuota ir įgyvendinta vaizdo įrašų katalogų sudarymo ir paieškos programa. Darbo suskaidymas į trejas dalis (API su domeno modeliavimu, autorizacija ir kliento sąsaja) leido geriau įsigilinti fokusuojantis į siauresnės apimties pakeitimus ir pasitelkiant praėjusių dalių rezultatus kaip atramą.
+2. Iš anksto aprašyta trijų hierarchijos lygio (katalogų, vaizdo įrašų, vaizdo anotacijų) FastAPI sąsaja su autorizacija užtikrino paprastą ir standartinį duomenų manipuliavimą, tai padėjo rašant naudotojo sąsają, nes buvo aiškiai apibrėžti galimi veiksmai, atsakymai ir klaidos.
+3. Kliento sąsajos realizacijai pasitelkti tinkami įrankiai palengvino darbą neprarandant kūrybinės laisvės. Naudoti [coolors.co](https://coolors.co/545e75-cdd5d1-304d6d-c98ca7-e76d83) ir Google Stitch norimo dizaino išgryninimui. Toliau Antigravity CLI gautą dizainą (html failų ir DESIGN.md dokumento) pritaikė prie jau esamos sąsajos. Rankiniu būdu prireikė keisti tik kelis mažesnius niuansus.
+4. Panaudojus debesijos paslaugas svetainė prieinama internetu [https://vid-catalogue.web.app/](https://vid-catalogue.web.app/).
