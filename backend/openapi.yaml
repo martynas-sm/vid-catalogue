@@ -1,0 +1,2781 @@
+---
+openapi: 3.1.0
+info:
+  title: Video Catalogs API
+  description: REST API for Video Catalogs application (KTU Saityno taikomųjų programų
+    projektavimas).
+  version: 1.0.0
+paths:
+  "/auth/register":
+    post:
+      tags:
+      - Authentication
+      summary: Register a new user account
+      operationId: register_auth_register_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UserRegisterRequest"
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/UserResponse"
+        '400':
+          description: Username or email already registered
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/auth/me":
+    get:
+      tags:
+      - Authentication
+      summary: Get authenticated user's profile
+      operationId: get_me_auth_me_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/UserResponse"
+        '401':
+          description: Could not validate credentials
+      security:
+      - OAuth2PasswordBearer: []
+  "/auth/token":
+    post:
+      tags:
+      - Authentication
+      summary: OAuth2 password flow token endpoint for Swagger UI authorization
+      operationId: token_auth_token_post
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              "$ref": "#/components/schemas/Body_token_auth_token_post"
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TokenResponse"
+        '401':
+          description: Invalid credentials or missing/invalid 2FA code
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/auth/login":
+    post:
+      tags:
+      - Authentication
+      summary: Authenticate user and issue access and refresh tokens (JSON)
+      operationId: login_auth_login_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UserLoginRequest"
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TokenResponse"
+        '401':
+          description: Invalid credentials or missing/invalid 2FA code
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/auth/refresh":
+    post:
+      tags:
+      - Authentication
+      summary: Refresh access token using active refresh token
+      operationId: refresh_auth_refresh_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TokenRefreshRequest"
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TokenRefreshResponse"
+        '401':
+          description: Invalid or expired refresh token
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/auth/logout":
+    post:
+      tags:
+      - Authentication
+      summary: Revoke refresh token session (logout)
+      operationId: logout_auth_logout_post
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - "$ref": "#/components/schemas/TokenRefreshRequest"
+              - type: 'null'
+              title: Payload
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/auth/2fa/setup":
+    post:
+      tags:
+      - Authentication
+      summary: Initialize TOTP 2FA setup for authenticated user
+      operationId: setup_2fa_auth_2fa_setup_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TOTPSetupResponse"
+        '401':
+          description: Could not validate credentials
+      security:
+      - OAuth2PasswordBearer: []
+  "/auth/2fa/verify":
+    post:
+      tags:
+      - Authentication
+      summary: Verify TOTP code and enable 2FA for authenticated user
+      operationId: verify_2fa_auth_2fa_verify_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TOTPVerifyRequest"
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          description: Invalid verification code or setup not initiated
+        '401':
+          description: Could not validate credentials
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+      security:
+      - OAuth2PasswordBearer: []
+  "/catalogs":
+    get:
+      tags:
+      - Catalogs
+      summary: List catalogs with pagination, visibility, and filtering
+      operationId: get_catalogs_catalogs_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+      - name: mine
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Mine
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CatalogListResponse"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    post:
+      tags:
+      - Catalogs
+      summary: Create a new catalog
+      operationId: create_catalog_catalogs_post
+      security:
+      - OAuth2PasswordBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CatalogCreate"
+      responses:
+        '201':
+          description: Catalog created successfully
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CatalogResponse"
+          headers:
+            Location:
+              description: URI of the created catalog resource
+              schema:
+                type: string
+        '403':
+          description: 'Forbidden: Insufficient role permissions'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/catalogs/{catalog_id}":
+    get:
+      tags:
+      - Catalogs
+      summary: Get a catalog by ID
+      operationId: get_catalog_catalogs__catalog_id__get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CatalogResponse"
+        '401':
+          description: Authentication required for private catalog
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Catalog not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    put:
+      tags:
+      - Catalogs
+      summary: Replace a catalog by ID
+      operationId: update_catalog_catalogs__catalog_id__put
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CatalogUpdate"
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CatalogResponse"
+        '403':
+          description: 'Forbidden: You do not own this catalog'
+        '404':
+          description: Catalog not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    delete:
+      tags:
+      - Catalogs
+      summary: Delete a catalog by ID
+      operationId: delete_catalog_catalogs__catalog_id__delete
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: 'Forbidden: You do not own this catalog'
+        '404':
+          description: Catalog not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/catalogs/{catalog_id}/dashboard":
+    get:
+      tags:
+      - Catalogs
+      summary: Get composite catalog dashboard
+      operationId: get_catalog_dashboard_catalogs__catalog_id__dashboard_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CatalogDashboardResponse"
+        '401':
+          description: Authentication required for private catalog
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Catalog not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/catalogs/{catalog_id}/videos":
+    get:
+      tags:
+      - Videos
+      summary: List videos in a catalog with pagination and filtering
+      operationId: get_videos_catalogs__catalog_id__videos_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: title
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/VideoListResponse"
+        '401':
+          description: Authentication required for private catalog
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Catalog not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    post:
+      tags:
+      - Videos
+      summary: Create a new video in a catalog
+      operationId: create_video_catalogs__catalog_id__videos_post
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/VideoCreate"
+      responses:
+        '201':
+          description: Video created successfully
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/VideoResponse"
+          headers:
+            Location:
+              description: URI of the created video resource
+              schema:
+                type: string
+        '401':
+          description: Could not validate credentials
+        '403':
+          description: 'Forbidden: You do not own this catalog'
+        '404':
+          description: Catalog not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/catalogs/{catalog_id}/videos/{video_id}":
+    get:
+      tags:
+      - Videos
+      summary: Get a video by ID within a catalog
+      operationId: get_video_catalogs__catalog_id__videos__video_id__get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/VideoResponse"
+        '401':
+          description: Authentication required for private catalog
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    put:
+      tags:
+      - Videos
+      summary: Replace a video by ID within a catalog
+      operationId: update_video_catalogs__catalog_id__videos__video_id__put
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/VideoUpdate"
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/VideoResponse"
+        '401':
+          description: Could not validate credentials
+        '403':
+          description: 'Forbidden: You do not own this catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    delete:
+      tags:
+      - Videos
+      summary: Delete a video by ID within a catalog
+      operationId: delete_video_catalogs__catalog_id__videos__video_id__delete
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: Could not validate credentials
+        '403':
+          description: 'Forbidden: You do not own this catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/catalogs/{catalog_id}/videos/{video_id}/annotations":
+    get:
+      tags:
+      - Annotations
+      summary: List annotations for a video with pagination and filtering
+      operationId: get_annotations_catalogs__catalog_id__videos__video_id__annotations_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: text
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Text
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AnnotationListResponse"
+        '401':
+          description: Authentication required for private catalog
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    post:
+      tags:
+      - Annotations
+      summary: Create a new annotation for a video
+      operationId: create_annotation_catalogs__catalog_id__videos__video_id__annotations_post
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AnnotationCreate"
+      responses:
+        '201':
+          description: Annotation created successfully
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AnnotationResponse"
+          headers:
+            Location:
+              description: URI of the created annotation resource
+              schema:
+                type: string
+        '401':
+          description: Could not validate credentials
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/catalogs/{catalog_id}/videos/{video_id}/annotations/{annotation_id}":
+    get:
+      tags:
+      - Annotations
+      summary: Get an annotation by ID
+      operationId: get_annotation_catalogs__catalog_id__videos__video_id__annotations__annotation_id__get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      - name: annotation_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Annotation Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AnnotationResponse"
+        '401':
+          description: Authentication required for private catalog
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Annotation not found in scoped video
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    put:
+      tags:
+      - Annotations
+      summary: Replace an annotation by ID
+      operationId: update_annotation_catalogs__catalog_id__videos__video_id__annotations__annotation_id__put
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      - name: annotation_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Annotation Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AnnotationUpdate"
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AnnotationResponse"
+        '403':
+          description: 'Forbidden: You do not own this annotation'
+        '404':
+          description: Annotation not found in scoped video
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    delete:
+      tags:
+      - Annotations
+      summary: Delete an annotation by ID
+      operationId: delete_annotation_catalogs__catalog_id__videos__video_id__annotations__annotation_id__delete
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      - name: annotation_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Annotation Id
+      responses:
+        '204':
+          description: Successful Response
+        '403':
+          description: 'Forbidden: You do not own this annotation'
+        '404':
+          description: Annotation not found in scoped video
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/catalogs/{catalog_id}/videos/{video_id}/transcript":
+    get:
+      tags:
+      - Transcripts
+      summary: Get transcript chunks for a video
+      operationId: get_transcript_catalogs__catalog_id__videos__video_id__transcript_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TranscriptResponse"
+        '401':
+          description: Authentication required for private catalog
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    put:
+      tags:
+      - Transcripts
+      summary: Replace transcript chunks for a video from raw text or explicit chunks
+      operationId: update_transcript_catalogs__catalog_id__videos__video_id__transcript_put
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/TranscriptUpdateRequest"
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TranscriptResponse"
+        '401':
+          description: Could not validate credentials
+        '403':
+          description: 'Forbidden: You do not own this catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    delete:
+      tags:
+      - Transcripts
+      summary: Delete all transcript chunks for a video
+      operationId: delete_transcript_catalogs__catalog_id__videos__video_id__transcript_delete
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: Could not validate credentials
+        '403':
+          description: 'Forbidden: You do not own this catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/catalogs/{catalog_id}/videos/{video_id}/transcript/fetch":
+    post:
+      tags:
+      - Transcripts
+      summary: Auto-fetch YouTube transcript captions for a video
+      operationId: fetch_transcript_catalogs__catalog_id__videos__video_id__transcript_fetch_post
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: video_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Video Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/TranscriptResponse"
+        '401':
+          description: Could not validate credentials
+        '403':
+          description: 'Forbidden: You do not own this catalog'
+        '404':
+          description: Catalog or video not found
+        '422':
+          description: Could not fetch YouTube captions automatically
+  "/catalogs/{catalog_id}/search":
+    get:
+      tags:
+      - Search
+      summary: Semantic and keyword fallback search across transcripts and annotations
+        in a catalog
+      operationId: search_catalog_catalogs__catalog_id__search_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: catalog_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Catalog Id
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 500
+          title: Q
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 10
+          title: Limit
+      - name: source
+        in: query
+        required: false
+        schema:
+          enum:
+          - all
+          - transcript
+          - annotation
+          type: string
+          default: all
+          title: Source
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CatalogSearchResponse"
+        '401':
+          description: Authentication required for private catalog
+        '403':
+          description: 'Forbidden: You do not have access to this private catalog'
+        '404':
+          description: Catalog not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/users":
+    get:
+      tags:
+      - Users
+      summary: List users with pagination and filtering
+      operationId: get_users_users_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: username
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Username
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/UserListResponse"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/users/{user_id}":
+    get:
+      tags:
+      - Users
+      summary: Get a user by ID
+      operationId: get_user_users__user_id__get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/UserResponse"
+        '404':
+          description: User not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    put:
+      tags:
+      - Users
+      summary: Replace a user by ID
+      operationId: update_user_users__user_id__put
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/UserUpdate"
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/UserResponse"
+        '404':
+          description: User not found
+        '409':
+          description: Username or email is already taken by another user
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+    delete:
+      tags:
+      - Users
+      summary: Delete a user by ID
+      operationId: delete_user_users__user_id__delete
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '404':
+          description: User not found
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/admin/videos":
+    get:
+      tags:
+      - Admin
+      summary: Admin list of all videos across catalogs without N+1 queries
+      operationId: list_admin_videos_admin_videos_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AdminVideoListResponse"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/admin/annotations":
+    get:
+      tags:
+      - Admin
+      summary: Admin list of all annotations across catalogs without N+1 queries
+      operationId: list_admin_annotations_admin_annotations_get
+      security:
+      - OAuth2PasswordBearer: []
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 10
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Q
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/AdminAnnotationListResponse"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/health":
+    get:
+      tags:
+      - System
+      summary: Health check probe
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+components:
+  schemas:
+    AdminAnnotationItem:
+      properties:
+        id:
+          type: integer
+          title: Id
+          examples:
+          - 1
+        video_id:
+          type: integer
+          title: Video Id
+          examples:
+          - 1
+        video_title:
+          type: string
+          title: Video Title
+          examples:
+          - The determinant | Chapter 6, Essence of linear algebra
+        catalog_id:
+          type: integer
+          title: Catalog Id
+          examples:
+          - 1
+        catalog_name:
+          type: string
+          title: Catalog Name
+          examples:
+          - Linear Algebra
+        user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: User Id
+          examples:
+          - 2
+        author_username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author Username
+          examples:
+          - martynas
+        text:
+          type: string
+          title: Text
+          examples:
+          - Understanding determinants as scaling factors
+        from_dur:
+          type: number
+          title: From Dur
+          examples:
+          - 0
+        to_dur:
+          type: number
+          title: To Dur
+          examples:
+          - 159
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          examples:
+          - catalog: "/catalogs/1"
+            self: "/catalogs/1/videos/1/annotations/1"
+            video: "/catalogs/1/videos/1"
+      type: object
+      required:
+      - id
+      - video_id
+      - video_title
+      - catalog_id
+      - catalog_name
+      - text
+      - from_dur
+      - to_dur
+      - created_at
+      - updated_at
+      title: AdminAnnotationItem
+    AdminAnnotationListResponse:
+      properties:
+        annotations:
+          items:
+            "$ref": "#/components/schemas/AdminAnnotationItem"
+          type: array
+          title: Annotations
+        pagination:
+          "$ref": "#/components/schemas/PaginationMeta"
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+      type: object
+      required:
+      - annotations
+      - pagination
+      title: AdminAnnotationListResponse
+    AdminVideoItem:
+      properties:
+        id:
+          type: integer
+          title: Id
+          examples:
+          - 1
+        catalog_id:
+          type: integer
+          title: Catalog Id
+          examples:
+          - 1
+        catalog_name:
+          type: string
+          title: Catalog Name
+          examples:
+          - Linear Algebra
+        owner_username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Username
+          examples:
+          - adomas
+        title:
+          type: string
+          title: Title
+          examples:
+          - The determinant | Chapter 6, Essence of linear algebra
+        url:
+          type: string
+          title: Url
+          examples:
+          - https://www.youtube.com/watch?v=Ip3X9LOh2dk
+        duration:
+          type: number
+          title: Duration
+          examples:
+          - 603
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          examples:
+          - Geometric intuition of determinants.
+        annotation_count:
+          type: integer
+          title: Annotation Count
+          default: 0
+          examples:
+          - 4
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          examples:
+          - catalog: "/catalogs/1"
+            self: "/catalogs/1/videos/1"
+      type: object
+      required:
+      - id
+      - catalog_id
+      - catalog_name
+      - title
+      - url
+      - duration
+      - created_at
+      - updated_at
+      title: AdminVideoItem
+    AdminVideoListResponse:
+      properties:
+        videos:
+          items:
+            "$ref": "#/components/schemas/AdminVideoItem"
+          type: array
+          title: Videos
+        pagination:
+          "$ref": "#/components/schemas/PaginationMeta"
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+      type: object
+      required:
+      - videos
+      - pagination
+      title: AdminVideoListResponse
+    AnnotationCreate:
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Text
+          description: Annotation note
+          examples:
+          - Understanding determinants as scaling factors
+        from_dur:
+          type: number
+          minimum: 0
+          title: From Dur
+          description: Start timestamp in seconds
+          examples:
+          - 0
+        to_dur:
+          type: number
+          minimum: 0
+          title: To Dur
+          description: End timestamp in seconds
+          examples:
+          - 159
+      type: object
+      required:
+      - text
+      - from_dur
+      - to_dur
+      title: AnnotationCreate
+    AnnotationListResponse:
+      properties:
+        annotations:
+          items:
+            "$ref": "#/components/schemas/AnnotationResponse"
+          type: array
+          title: Annotations
+        pagination:
+          "$ref": "#/components/schemas/PaginationMeta"
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          description: HATEOAS pagination links
+          examples:
+          - catalog: "/catalogs/1"
+            self: "/catalogs/1/videos/1/annotations?limit=10&offset=0"
+            video: "/catalogs/1/videos/1"
+      type: object
+      required:
+      - annotations
+      - pagination
+      title: AnnotationListResponse
+    AnnotationResponse:
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Text
+          description: Annotation note
+          examples:
+          - Understanding determinants as scaling factors
+        from_dur:
+          type: number
+          minimum: 0
+          title: From Dur
+          description: Start timestamp in seconds
+          examples:
+          - 0
+        to_dur:
+          type: number
+          minimum: 0
+          title: To Dur
+          description: End timestamp in seconds
+          examples:
+          - 159
+        id:
+          type: integer
+          title: Id
+          examples:
+          - 1
+        video_id:
+          type: integer
+          title: Video Id
+          examples:
+          - 1
+        user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: User Id
+          description: Author user ID (ownership)
+          examples:
+          - 1
+        author_username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Author Username
+          description: Author username
+          examples:
+          - adomas
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          description: HATEOAS hypermedia links
+          examples:
+          - catalog: "/catalogs/1"
+            self: "/catalogs/1/videos/1/annotations/1"
+            video: "/catalogs/1/videos/1"
+      type: object
+      required:
+      - text
+      - from_dur
+      - to_dur
+      - id
+      - video_id
+      - created_at
+      - updated_at
+      title: AnnotationResponse
+    AnnotationUpdate:
+      properties:
+        text:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Text
+          description: Annotation note
+          examples:
+          - Understanding determinants as scaling factors
+        from_dur:
+          type: number
+          minimum: 0
+          title: From Dur
+          description: Start timestamp in seconds
+          examples:
+          - 0
+        to_dur:
+          type: number
+          minimum: 0
+          title: To Dur
+          description: End timestamp in seconds
+          examples:
+          - 159
+      type: object
+      required:
+      - text
+      - from_dur
+      - to_dur
+      title: AnnotationUpdate
+    Body_token_auth_token_post:
+      properties:
+        grant_type:
+          anyOf:
+          - type: string
+            pattern: "^password$"
+          - type: 'null'
+          title: Grant Type
+        username:
+          type: string
+          title: Username
+        password:
+          type: string
+          format: password
+          title: Password
+        scope:
+          type: string
+          title: Scope
+          default: ''
+        client_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Client Id
+        client_secret:
+          anyOf:
+          - type: string
+          - type: 'null'
+          format: password
+          title: Client Secret
+      type: object
+      required:
+      - username
+      - password
+      title: Body_token_auth_token_post
+    CatalogCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+          description: Catalog name
+          examples:
+          - Linear Algebra
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Catalog description
+          examples:
+          - Essence of linear algebra and matrices.
+        is_public:
+          type: boolean
+          title: Is Public
+          description: Whether the catalog is public
+          default: true
+          examples:
+          - true
+        user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: User Id
+          description: Owner user ID (optional)
+          examples:
+          - 1
+      type: object
+      required:
+      - name
+      title: CatalogCreate
+    CatalogDashboardResponse:
+      properties:
+        catalog:
+          "$ref": "#/components/schemas/CatalogResponse"
+        stats:
+          "$ref": "#/components/schemas/CatalogDashboardStats"
+        recent_videos:
+          items:
+            "$ref": "#/components/schemas/CatalogDashboardVideoItem"
+          type: array
+          title: Recent Videos
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          examples:
+          - catalog: "/catalogs/1"
+            self: "/catalogs/1/dashboard"
+      type: object
+      required:
+      - catalog
+      - stats
+      - recent_videos
+      title: CatalogDashboardResponse
+    CatalogDashboardStats:
+      properties:
+        total_videos:
+          type: integer
+          title: Total Videos
+          examples:
+          - 3
+        total_annotations:
+          type: integer
+          title: Total Annotations
+          examples:
+          - 12
+      type: object
+      required:
+      - total_videos
+      - total_annotations
+      title: CatalogDashboardStats
+    CatalogDashboardVideoItem:
+      properties:
+        id:
+          type: integer
+          title: Id
+          examples:
+          - 1
+        title:
+          type: string
+          title: Title
+          examples:
+          - The determinant
+        duration:
+          type: number
+          title: Duration
+          examples:
+          - 620
+        annotation_count:
+          type: integer
+          title: Annotation Count
+          examples:
+          - 4
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          examples:
+          - self: "/catalogs/1/videos/1"
+      type: object
+      required:
+      - id
+      - title
+      - duration
+      - annotation_count
+      title: CatalogDashboardVideoItem
+    CatalogListResponse:
+      properties:
+        catalogs:
+          items:
+            "$ref": "#/components/schemas/CatalogResponse"
+          type: array
+          title: Catalogs
+        pagination:
+          "$ref": "#/components/schemas/PaginationMeta"
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          description: HATEOAS pagination links
+          examples:
+          - next: "/catalogs?limit=10&offset=10"
+            self: "/catalogs?limit=10&offset=0"
+      type: object
+      required:
+      - catalogs
+      - pagination
+      title: CatalogListResponse
+    CatalogResponse:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+          description: Catalog name
+          examples:
+          - Linear Algebra
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Catalog description
+          examples:
+          - Essence of linear algebra and matrices.
+        is_public:
+          type: boolean
+          title: Is Public
+          description: Whether the catalog is public
+          default: true
+          examples:
+          - true
+        id:
+          type: integer
+          title: Id
+          examples:
+          - 1
+        user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: User Id
+          examples:
+          - 1
+        owner_username:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Owner Username
+          examples:
+          - adomas
+        video_count:
+          type: integer
+          title: Video Count
+          default: 0
+          examples:
+          - 3
+        annotation_count:
+          type: integer
+          title: Annotation Count
+          default: 0
+          examples:
+          - 12
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          description: HATEOAS hypermedia links
+          examples:
+          - dashboard: "/catalogs/1/dashboard"
+            self: "/catalogs/1"
+            videos: "/catalogs/1/videos"
+      type: object
+      required:
+      - name
+      - id
+      - created_at
+      - updated_at
+      title: CatalogResponse
+    CatalogSearchHit:
+      properties:
+        source_type:
+          type: string
+          enum:
+          - transcript
+          - annotation
+          title: Source Type
+          examples:
+          - transcript
+        source_id:
+          type: integer
+          title: Source Id
+          examples:
+          - 12
+        video_id:
+          type: integer
+          title: Video Id
+          examples:
+          - 1
+        video_title:
+          type: string
+          title: Video Title
+          examples:
+          - The determinant | Chapter 6, Essence of linear algebra
+        start_time:
+          type: number
+          title: Start Time
+          examples:
+          - 159
+        end_time:
+          type: number
+          title: End Time
+          examples:
+          - 222
+        snippet:
+          type: string
+          title: Snippet
+          examples:
+          - The determinant tells you how much a transformation scales area.
+        score:
+          type: number
+          maximum: 1
+          minimum: 0
+          title: Score
+          examples:
+          - 0.8924
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          examples:
+          - catalog: "/catalogs/1"
+            transcript: "/catalogs/1/videos/1/transcript"
+            video: "/catalogs/1/videos/1"
+      type: object
+      required:
+      - source_type
+      - source_id
+      - video_id
+      - video_title
+      - start_time
+      - end_time
+      - snippet
+      - score
+      title: CatalogSearchHit
+    CatalogSearchResponse:
+      properties:
+        catalog_id:
+          type: integer
+          title: Catalog Id
+          examples:
+          - 1
+        query:
+          type: string
+          title: Query
+          examples:
+          - area scaling factor
+        search_mode:
+          type: string
+          enum:
+          - vector
+          - keyword_fallback
+          title: Search Mode
+          examples:
+          - vector
+        results:
+          items:
+            "$ref": "#/components/schemas/CatalogSearchHit"
+          type: array
+          title: Results
+      type: object
+      required:
+      - catalog_id
+      - query
+      - search_mode
+      - results
+      title: CatalogSearchResponse
+    CatalogUpdate:
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Name
+          description: Catalog name
+          examples:
+          - Linear Algebra
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Catalog description
+          examples:
+          - Essence of linear algebra and matrices.
+        is_public:
+          type: boolean
+          title: Is Public
+          description: Whether the catalog is public
+          default: true
+          examples:
+          - true
+        user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: User Id
+          description: Owner user ID (optional)
+          examples:
+          - 1
+      type: object
+      required:
+      - name
+      title: CatalogUpdate
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            "$ref": "#/components/schemas/ValidationError"
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    PaginationMeta:
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          title: Limit
+          description: Number of items returned
+          examples:
+          - 10
+        offset:
+          type: integer
+          minimum: 0
+          title: Offset
+          description: Number of items skipped
+          examples:
+          - 0
+        total:
+          type: integer
+          minimum: 0
+          title: Total
+          description: Total number of matching items
+          examples:
+          - 25
+      type: object
+      required:
+      - limit
+      - offset
+      - total
+      title: PaginationMeta
+    TOTPSetupResponse:
+      properties:
+        secret:
+          type: string
+          title: Secret
+          description: Base32 TOTP secret key for manual entry
+          examples:
+          - JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
+        otpauth_uri:
+          type: string
+          title: Otpauth Uri
+          description: otpauth:// provisioning URI for QR code generation
+          examples:
+          - otpauth://totp/VideoCatalogue:adomas?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=VideoCatalogue
+      type: object
+      required:
+      - secret
+      - otpauth_uri
+      title: TOTPSetupResponse
+    TOTPVerifyRequest:
+      properties:
+        code:
+          type: string
+          maxLength: 6
+          minLength: 6
+          title: Code
+          description: 6-digit TOTP verification code
+          examples:
+          - '123456'
+      type: object
+      required:
+      - code
+      title: TOTPVerifyRequest
+    TokenRefreshRequest:
+      properties:
+        refresh_token:
+          type: string
+          minLength: 1
+          title: Refresh Token
+          description: Opaque refresh token string
+          examples:
+          - a1b2c3d4e5f6g7h8...
+      type: object
+      required:
+      - refresh_token
+      title: TokenRefreshRequest
+    TokenRefreshResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+          description: New signed JWT access token
+          examples:
+          - eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        token_type:
+          type: string
+          title: Token Type
+          description: OAuth2 token type
+          default: bearer
+          examples:
+          - bearer
+      type: object
+      required:
+      - access_token
+      title: TokenRefreshResponse
+    TokenResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+          description: Signed JWT access token
+          examples:
+          - eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        refresh_token:
+          type: string
+          title: Refresh Token
+          description: Opaque refresh token string
+          examples:
+          - a1b2c3d4e5f6g7h8...
+        token_type:
+          type: string
+          title: Token Type
+          description: OAuth2 token type
+          default: bearer
+          examples:
+          - bearer
+      type: object
+      required:
+      - access_token
+      - refresh_token
+      title: TokenResponse
+    TranscriptChunkInput:
+      properties:
+        start_time:
+          type: number
+          minimum: 0
+          title: Start Time
+          description: Chunk start in seconds
+          default: 0
+          examples:
+          - 0
+        end_time:
+          type: number
+          minimum: 0
+          title: End Time
+          description: Chunk end in seconds
+          default: 0
+          examples:
+          - 42.5
+        text:
+          type: string
+          minLength: 1
+          title: Text
+          description: Transcript chunk text
+          examples:
+          - Linear transformations scale areas by a constant factor.
+      type: object
+      required:
+      - text
+      title: TranscriptChunkInput
+    TranscriptChunkResponse:
+      properties:
+        id:
+          type: integer
+          title: Id
+          examples:
+          - 1
+        video_id:
+          type: integer
+          title: Video Id
+          examples:
+          - 1
+        chunk_index:
+          type: integer
+          title: Chunk Index
+          examples:
+          - 0
+        start_time:
+          type: number
+          title: Start Time
+          examples:
+          - 0
+        end_time:
+          type: number
+          title: End Time
+          examples:
+          - 42.5
+        text:
+          type: string
+          title: Text
+          examples:
+          - Intro to determinants and scaling factors.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - video_id
+      - chunk_index
+      - start_time
+      - end_time
+      - text
+      - created_at
+      - updated_at
+      title: TranscriptChunkResponse
+    TranscriptResponse:
+      properties:
+        catalog_id:
+          type: integer
+          title: Catalog Id
+          examples:
+          - 1
+        video_id:
+          type: integer
+          title: Video Id
+          examples:
+          - 1
+        chunks:
+          items:
+            "$ref": "#/components/schemas/TranscriptChunkResponse"
+          type: array
+          title: Chunks
+        raw_text:
+          type: string
+          title: Raw Text
+          examples:
+          - "[00:00] Intro to determinants and scaling factors."
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          examples:
+          - catalog: "/catalogs/1"
+            self: "/catalogs/1/videos/1/transcript"
+            video: "/catalogs/1/videos/1"
+      type: object
+      required:
+      - catalog_id
+      - video_id
+      - chunks
+      - raw_text
+      title: TranscriptResponse
+    TranscriptUpdateRequest:
+      properties:
+        raw_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Raw Text
+          description: Raw plain or timestamped transcript text (empty string clears
+            transcript)
+          examples:
+          - |-
+            [00:00] Intro to determinants.
+            [01:15] Area scaling in 2D.
+        chunks:
+          anyOf:
+          - items:
+              "$ref": "#/components/schemas/TranscriptChunkInput"
+            type: array
+          - type: 'null'
+          title: Chunks
+          description: Explicit list of transcript chunks
+      type: object
+      title: TranscriptUpdateRequest
+    UserListResponse:
+      properties:
+        users:
+          items:
+            "$ref": "#/components/schemas/UserResponse"
+          type: array
+          title: Users
+        pagination:
+          "$ref": "#/components/schemas/PaginationMeta"
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          description: HATEOAS pagination links
+          examples:
+          - self: "/users?limit=10&offset=0"
+      type: object
+      required:
+      - users
+      - pagination
+      title: UserListResponse
+    UserLoginRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 50
+          minLength: 1
+          title: Username
+          description: Account username
+          examples:
+          - adomas
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+          description: Account password
+          examples:
+          - secretpassword123
+        totp_code:
+          anyOf:
+          - type: string
+            maxLength: 6
+            minLength: 6
+          - type: 'null'
+          title: Totp Code
+          description: Optional 6-digit TOTP code if 2FA is enabled
+          examples:
+          - '123456'
+      type: object
+      required:
+      - username
+      - password
+      title: UserLoginRequest
+    UserRegisterRequest:
+      properties:
+        username:
+          type: string
+          maxLength: 50
+          minLength: 3
+          title: Username
+          description: Unique username
+          examples:
+          - adomas
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Unique email address
+          examples:
+          - adomas@example.com
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+          description: Plaintext password
+          examples:
+          - secretpassword123
+      type: object
+      required:
+      - username
+      - email
+      - password
+      title: UserRegisterRequest
+    UserResponse:
+      properties:
+        username:
+          type: string
+          maxLength: 50
+          minLength: 3
+          title: Username
+          description: Unique username
+          examples:
+          - adomas
+        email:
+          type: string
+          format: email
+          title: Email
+          description: Unique email address
+          examples:
+          - adomas@example.com
+        role:
+          type: string
+          enum:
+          - viewer
+          - creator
+          - admin
+          title: Role
+          description: User role ('viewer', 'creator', 'admin')
+          default: creator
+          examples:
+          - admin
+        id:
+          type: integer
+          title: Id
+          examples:
+          - 1
+        is_totp_enabled:
+          type: boolean
+          title: Is Totp Enabled
+          default: false
+          examples:
+          - false
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          description: HATEOAS hypermedia links
+          examples:
+          - self: "/users/1"
+      type: object
+      required:
+      - username
+      - email
+      - id
+      - created_at
+      - updated_at
+      title: UserResponse
+    UserUpdate:
+      properties:
+        username:
+          type: string
+          maxLength: 50
+          minLength: 3
+          title: Username
+          examples:
+          - adomas
+        email:
+          type: string
+          format: email
+          title: Email
+          examples:
+          - adomas@example.com
+        role:
+          type: string
+          enum:
+          - viewer
+          - creator
+          - admin
+          title: Role
+          default: creator
+          examples:
+          - admin
+      type: object
+      required:
+      - username
+      - email
+      title: UserUpdate
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    VideoCreate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+          description: Video title
+          examples:
+          - The determinant | Chapter 6, Essence of linear algebra
+        url:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Url
+          description: Video URL
+          examples:
+          - https://youtu.be/Ip3X9LOh2dk
+        duration:
+          type: number
+          minimum: 0
+          title: Duration
+          description: Video duration in seconds
+          default: 0
+          examples:
+          - 620
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Optional video description
+          examples:
+          - The determinant measures how much areas and volumes scale during a transformation.
+      type: object
+      required:
+      - title
+      - url
+      title: VideoCreate
+    VideoListResponse:
+      properties:
+        videos:
+          items:
+            "$ref": "#/components/schemas/VideoResponse"
+          type: array
+          title: Videos
+        pagination:
+          "$ref": "#/components/schemas/PaginationMeta"
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          description: HATEOAS pagination links
+          examples:
+          - catalog: "/catalogs/1"
+            self: "/catalogs/1/videos?limit=10&offset=0"
+      type: object
+      required:
+      - videos
+      - pagination
+      title: VideoListResponse
+    VideoResponse:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+          description: Video title
+          examples:
+          - The determinant | Chapter 6, Essence of linear algebra
+        url:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Url
+          description: Video URL
+          examples:
+          - https://youtu.be/Ip3X9LOh2dk
+        duration:
+          type: number
+          minimum: 0
+          title: Duration
+          description: Video duration in seconds
+          default: 0
+          examples:
+          - 620
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Optional video description
+          examples:
+          - The determinant measures how much areas and volumes scale during a transformation.
+        id:
+          type: integer
+          title: Id
+          examples:
+          - 1
+        catalog_id:
+          type: integer
+          title: Catalog Id
+          examples:
+          - 1
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+          description: HATEOAS hypermedia links
+          examples:
+          - annotations: "/catalogs/1/videos/1/annotations"
+            catalog: "/catalogs/1"
+            self: "/catalogs/1/videos/1"
+      type: object
+      required:
+      - title
+      - url
+      - id
+      - catalog_id
+      - created_at
+      - updated_at
+      title: VideoResponse
+    VideoUpdate:
+      properties:
+        title:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Title
+          description: Video title
+          examples:
+          - The determinant | Chapter 6, Essence of linear algebra
+        url:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Url
+          description: Video URL
+          examples:
+          - https://youtu.be/Ip3X9LOh2dk
+        duration:
+          type: number
+          minimum: 0
+          title: Duration
+          description: Video duration in seconds
+          default: 0
+          examples:
+          - 620
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Optional video description
+          examples:
+          - The determinant measures how much areas and volumes scale during a transformation.
+      type: object
+      required:
+      - title
+      - url
+      title: VideoUpdate
+  securitySchemes:
+    OAuth2PasswordBearer:
+      type: oauth2
+      flows:
+        password:
+          scopes: {}
+          tokenUrl: "/auth/token"

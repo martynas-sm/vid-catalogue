@@ -90,7 +90,7 @@ Hierarchinis taikomosios srities duomenų sąryšis (vienas su daug):
 ## 4. API specifikacija (OpenAPI)
 
 - **Skaitoma OpenAPI dokumentacija su užklausų/atsakų pavyzdžiais:** [`docs/api.md`](./docs/api.md)
-- **Raw OpenAPI 3.1 JSON specifikacija:** [`backend/openapi.json`](./backend/openapi.json)
+- **Raw OpenAPI 3.1 JSON specifikacija:** [`backend/openapi.json`](./backend/openapi.json) ir [`backend/openapi.yaml`](./backend/openapi.yaml)
 - **Bruno užklausų kolekcija:** [`bruno/`](./bruno/)
 - **Interaktyvus Swagger UI (lokaliai):** `http://127.0.0.1:8000/docs`
 
@@ -127,7 +127,7 @@ Diegimo į debesiją instrukcija pateikta faile [`DEPLOYMENT.md`](./DEPLOYMENT.m
 
 ## 6. Išvados
 
-1. Suprojektuota ir įgyvendinta vaizdo įrašų katalogų sudarymo ir paieškos programa. Darbo suskaidymas į trejas dalis (API su domeno modeliavimu, autorizacija ir kliento sąsaja) leido geriau įsigilinti fokusuojantis į siauresnės apimties pakeitimus ir pasitelkiant praėjusių dalių rezultatus kaip atramą.
-2. Iš anksto aprašyta trijų hierarchijos lygio (katalogų, vaizdo įrašų, vaizdo anotacijų) FastAPI sąsaja su autorizacija užtikrino paprastą ir standartinį duomenų manipuliavimą, tai padėjo rašant naudotojo sąsają, nes buvo aiškiai apibrėžti galimi veiksmai, atsakymai ir klaidos.
-3. Kliento sąsajos realizacijai pasitelkti tinkami įrankiai palengvino darbą neprarandant kūrybinės laisvės. Naudoti [coolors.co](https://coolors.co/545e75-cdd5d1-304d6d-c98ca7-e76d83) ir Google Stitch norimo dizaino išgryninimui. Toliau Antigravity CLI gautą dizainą (html failų ir DESIGN.md dokumento) pritaikė prie jau esamos sąsajos. Rankiniu būdu prireikė keisti tik kelis mažesnius niuansus.
-4. Panaudojus debesijos paslaugas svetainė prieinama internetu [https://vid-catalogue.web.app/](https://vid-catalogue.web.app/).
+1. Suprojektuota ir įgyvendinta vaizdo įrašų katalogų sudarymo ir paieškos programa. Darbo suskaidymas į trejas dalis (REST API modeliavimas, autorizacija ir kliento sąsaja) leido geriau įsigilinti fokusuojantis į siauresnės apimties pakeitimus ir pasitelkiant praėjusių dalių rezultatus kaip atramą.
+2. *Code-first* būdu aprašyta trijų hierarchijos lygio (katalogų, vaizdo įrašų, vaizdo anotacijų) FastAPI sąsaja su autorizacija užtikrino paprastą ir standartinį duomenų manipuliavimą, tai padėjo rašant naudotojo sąsają, nes buvo aiškiai apibrėžti galimi veiksmai, atsakymai ir klaidos.
+3. Kliento sąsajos realizacijai pasitelkti tinkami įrankiai palengvino darbą neprarandant kūrybinės laisvės. Naudoti [coolors.co](https://coolors.co/545e75-cdd5d1-304d6d-c98ca7-e76d83), grafinės sąsajos maketai (wireframes, 3.1.) ir Google Stitch norimo dizaino išgryninimui. Toliau Antigravity CLI gautą dizainą (html failų ir DESIGN.md dokumento) pritaikė prie jau esamos sąsajos. Rankiniu būdu prireikė keisti tik kelis mažesnius niuansus.
+4. Panaudojus GCP debesijos paslaugas svetainė prieinama internetu [https://vid-catalogue.web.app/](https://vid-catalogue.web.app/).
